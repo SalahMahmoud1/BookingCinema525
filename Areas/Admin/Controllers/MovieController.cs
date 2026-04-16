@@ -67,7 +67,7 @@ namespace BookingCinema525.Areas.Admin.Controllers
             {
                 //var fileName = Guid.NewGuid().ToString() + Path.GetExtension(ImgFile.FileName);
                 var fileName = Guid.NewGuid().ToString() + "-" + ImgFile.FileName;
-                var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images", fileName);
+                var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\Images\\MovieImages", fileName);
                 using (var stream = System.IO.File.Create(filePath))
                 {
                     ImgFile.CopyTo(stream);
@@ -102,7 +102,6 @@ namespace BookingCinema525.Areas.Admin.Controllers
             {
                 foreach (var actor in ActorList)
                 {
-                    //var brandInDb = _context.Brands.AsNoTracking().FirstOrDefault(b => b.Id == brand.Id);
                     _context.ActorMovieLists.Add(new ActorMovieList()
                     {
                         MovieID = SavedMovie.Entity.Id,
@@ -140,13 +139,13 @@ namespace BookingCinema525.Areas.Admin.Controllers
             {
                 //var fileName = Guid.NewGuid().ToString() + Path.GetExtension(ImgFile.FileName);
                 var fileName = Guid.NewGuid().ToString() + "-" + ImgFile.FileName;
-                var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images", fileName);
+                var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages", fileName);
                 using (var stream = System.IO.File.Create(filePath))
                 {
                     ImgFile.CopyTo(stream);
                 }
                 movie.MainImg = fileName;
-                var oldPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages\\MovieSubImages", movieInDb.MainImg);
+                var oldPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages", movieInDb.MainImg);
 
                 if (System.IO.File.Exists(oldPath))
                 {
@@ -169,7 +168,7 @@ namespace BookingCinema525.Areas.Admin.Controllers
                     _context.MovieSubImages.RemoveRange(oldProductSubImages);
                     foreach (var item in oldProductSubImages)
                     {
-                        var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\ProductSubImages", item.Img);
+                        var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages\\ProductSubImages", item.Img);
                         if (System.IO.File.Exists(oldImagePath))
                         {
                             System.IO.File.Delete(oldImagePath);
@@ -183,7 +182,7 @@ namespace BookingCinema525.Areas.Admin.Controllers
                         // insert in wwwroot
                         //var fileName = Guid.NewGuid().ToString() + Path.GetExtension(ImgFile.FileName);
                         var fileName = Guid.NewGuid().ToString() + "-" + image.FileName;
-                        var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\ProductSubImages", fileName);
+                        var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages\\MovieSubImages", fileName);
                         using (var stream = System.IO.File.Create(filePath))
                         {
                             image.CopyTo(stream);
@@ -218,6 +217,34 @@ namespace BookingCinema525.Areas.Admin.Controllers
             _context.SaveChanges();
 
             return RedirectToAction(nameof(Index));
+        }
+        public IActionResult Delete(int id)
+        {
+            var movie = _context.Movies.FirstOrDefault(c => c.Id == id);
+            if (movie == null)
+            {
+                return RedirectToAction("NotFoundPage", "Home");
+            }
+            var oldPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages", movie.MainImg);
+
+            if (System.IO.File.Exists(oldPath))
+            {
+                System.IO.File.Delete(oldPath);
+            }
+            var oldProductSubImages = _context.MovieSubImages.Where(p => p.MovieId == movie.Id);
+
+            foreach (var item in oldProductSubImages)
+            {
+                var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages\\ProductSubImages", item.Img);
+                if (System.IO.File.Exists(oldImagePath))
+                {
+                    System.IO.File.Delete(oldImagePath);
+                }
+            }
+            _context.Movies.Remove(movie);
+            _context.SaveChanges();
+            return RedirectToAction(nameof(Index));
+
         }
 
     }
