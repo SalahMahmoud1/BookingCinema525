@@ -37,10 +37,19 @@
                     <label for="ActorList" class="form-label">Actor List</label>
 
                     <div id="actorContainer">
+                   <!--   <div class="mb-2 d-flex align-item-center">
+                            <input type="number" class="form-control form-control-color" name="ActorList1">
+                        </div> -->
                         <div class="mb-2 d-flex align-item-center">
-                            <input type="number" class="form-control form-control-color" name="ActorList">
+                        <select name="ActorList" class="form-select">
+                            @foreach (var item in Model.Actors)
+                            {
+                                <option value="@item.Id">@item.Name</option>
+                            }
+                        </select>
                         </div>
                     </div>
+                   
 
                     <button type="button" id="addButtonActor" class="btn btn-outline-primary">+ Add New Actor</button>
                 </div>
@@ -87,7 +96,12 @@
 
         colorRow.className = 'mb-2 d-flex align-item-center gap-1'
         colorRow.innerHTML = `
-            <input type="number" class="form-control form-control-color" name="ActorList">
+              <select name="ActorList" class="form-select">
+                            @foreach (var item in Model.Actors)
+                            {
+                                    <option value="@item.Id">@item.Name</option>
+                            }
+                        </select>
             <button type="Button" class="btn btn-danger btn-sm removeColor">x</button>
         `;
 

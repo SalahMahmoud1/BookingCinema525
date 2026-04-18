@@ -54,10 +54,13 @@ namespace BookingCinema525.Areas.Admin.Controllers
         {
             var categories = _context.Categories.ToList();
             var cinemas = _context.Cinemas.ToList();
+            var actor = _context.Actors.ToList();
             return View(new MovieVm()
             {
                 Categories = categories,
-                Cinemas = cinemas
+                Cinemas = cinemas, 
+                Actors = actor
+                
             });
         }
         [HttpPost]
