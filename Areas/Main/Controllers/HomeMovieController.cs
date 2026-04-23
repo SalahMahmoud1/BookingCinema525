@@ -8,7 +8,13 @@ namespace BookingCinema525.Areas.Main.Controllers
     [Area("Main")]
     public class HomeMovieController : Controller
     {
-        ApplicationDbContext _context = new ApplicationDbContext();
+        ApplicationDbContext _context; //= new ApplicationDbContext();
+
+        public HomeMovieController(ApplicationDbContext context )
+        {
+            _context = context;
+        }
+
         public IActionResult Index(FilterMovieVm filter)
         {
             var movies = _context.Movies.AsQueryable();

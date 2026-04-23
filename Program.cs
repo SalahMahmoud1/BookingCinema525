@@ -1,3 +1,6 @@
+using BookingCinema525.Repositories;
+using Microsoft.EntityFrameworkCore;
+
 namespace BookingCinema525
 {
     public class Program
@@ -8,7 +11,19 @@ namespace BookingCinema525
 
             // Add services to the container.
             builder.Services.AddControllersWithViews();
-
+            var connectionString =
+                    builder.Configuration.GetConnectionString("DefaultConnection")
+                    ?? throw new InvalidOperationException("Connection string"
+                    + "'DefaultConnection' not found.");
+            builder.Services.AddDbContext<ApplicationDbContext>(option =>
+            {
+                option.UseSqlServer(connectionString);
+            });
+            builder.Services.AddScoped<IRepository<Movie>, Repository<Movie>>();
+            builder.Services.AddScoped < IRepository <Category>, Repository<Category>>();
+            builder.Services.AddScoped<IRepository<Cinema>, Repository<Cinema>>();
+            builder.Services.AddScoped<IMovieSubImageRepository, MovieSubImageRepository >();
+            builder.Services.AddScoped<IActorMovieListRepository, ActorMovieListRepository>();
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
@@ -29,8 +44,8 @@ namespace BookingCinema525
 
         name: "default",
            //pattern: "{controller=Home}/{action=Index}/{id?}")
-            //pattern: "{area=Main}/{controller=HomeMovie}/{action=Index}/{id?}")
-            pattern: "{area=Main}/{controller=Home}/{action=Index}/{id?}")
+            pattern: "{area=Main}/{controller=HomeMovie}/{action=Index}/{id?}")
+            //pattern: "{area=Main}/{controller=Home}/{action=Index}/{id?}")
             //pattern: "{area=Admin}/{controller=Movie}/{action=Index}/{id?}")
             .WithStaticAssets();
 

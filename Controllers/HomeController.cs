@@ -1,7 +1,5 @@
-using BookingCinema525.Models;
-using Microsoft.AspNetCore.Mvc;
-using System.Diagnostics;
 
+using System.Diagnostics;
 namespace BookingCinema525.Controllers
 {
     public class HomeController : Controller

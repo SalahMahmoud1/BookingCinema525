@@ -1,16 +1,23 @@
-﻿using BookingCinema525.DataAccess;
-using BookingCinema525.Models;
-using Microsoft.AspNetCore.Mvc;
+﻿using BookingCinema525.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace BookingCinema525.Areas.Admin.Controllers
 {
     [Area("Admin")]
     public class CategoryController : Controller
     {
-        ApplicationDbContext _context = new ApplicationDbContext();
-        public IActionResult Index()
+        //ApplicationDbContext _context = new ApplicationDbContext();
+        IRepository<Category> _categoryRepository; //= new Repository<Category>();
+
+        public CategoryController(IRepository<Category> categoryRepository)
         {
-            var categories = _context.Categories.AsQueryable();
+            _categoryRepository = categoryRepository;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            //var categories = _context.Categories.AsQueryable();
+            var categories =await _categoryRepository.GetAsync();
             return View(categories.AsEnumerable());
         }
         [HttpGet]
@@ -19,20 +26,23 @@ namespace BookingCinema525.Areas.Admin.Controllers
             return View(new Category());
         }
         [HttpPost]
-        public IActionResult Create(Category category)
+        public async Task<IActionResult> Create(Category category)
         {
             if (!ModelState.IsValid)
             {
                 return View(category);
             }
-            _context.Categories.Add(category);
-            _context.SaveChanges();
+            //_context.Categories.Add(category);
+            await _categoryRepository.CreateAsync(category);
+            //_context.SaveChanges();
+            await _categoryRepository.CommitAsync();
 
             return RedirectToAction(nameof(Index));
         }
-        public IActionResult Update(int id)
+        public async Task<IActionResult> Update(int id)
         {
-            var category = _context.Categories.FirstOrDefault(c => c.Id == id);
+            //var category = _context.Categories.FirstOrDefault(c => c.Id == id);
+            var category = await _categoryRepository.GetOneAsync(filter: c => c.Id == id);
             if (category == null)
             {
                 return RedirectToAction("NotFoundPage", "Home");
@@ -41,21 +51,26 @@ namespace BookingCinema525.Areas.Admin.Controllers
            
         }
         [HttpPost]
-        public IActionResult Update(Category category)
+        public async Task<IActionResult> Update(Category category)
         {
-            _context.Categories.Update(category);
-            _context.SaveChanges();
+            //_context.Categories.Update(category);
+            _categoryRepository.Update(category);
+            //_context.SaveChanges();
+            await _categoryRepository.CommitAsync();
             return RedirectToAction(nameof(Index));
         }
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            var category = _context.Categories.FirstOrDefault(c => c.Id == id);
+            //var category = _context.Categories.FirstOrDefault(c => c.Id == id);
+            var category =await _categoryRepository.GetOneAsync(filter: c => c.Id == id);
             if (category == null)
             {
                 return RedirectToAction("NotFoundPage", "Home");
             }
-            _context.Categories.Remove(category);
-            _context.SaveChanges();
+            //_context.Categories.Remove(category);
+            _categoryRepository.Delete(category);
+            //_context.SaveChanges();
+            await _categoryRepository.CommitAsync();
             return RedirectToAction(nameof(Index));
 
         }

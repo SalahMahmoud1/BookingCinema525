@@ -1,7 +1,4 @@
-﻿using BookingCinema525.DataAccess;
-using BookingCinema525.Models;
-using BookingCinema525.ViewModels;
-using Microsoft.AspNetCore.Mvc;
+﻿using BookingCinema525.Repositories;
 using Microsoft.EntityFrameworkCore;
 using static System.Net.Mime.MediaTypeNames;
 using static System.Net.WebRequestMethods;
@@ -11,11 +8,29 @@ namespace BookingCinema525.Areas.Admin.Controllers
     [Area("Admin")]
     public class MovieController : Controller
     {
-        ApplicationDbContext _context = new ApplicationDbContext();
-        public IActionResult Index(FilterMovieVm filter)
+        //ApplicationDbContext _context = new ApplicationDbContext();
+        IRepository<Movie> _movieRepository;// = new Repository<Movie>();
+        IRepository<Category> _categoryRepository;// = new Repository<Category>();
+        IRepository<Cinema> _cinemaRepository;// = new Repository<Cinema>();
+        IMovieSubImageRepository _movieSubImageRepository;// = new MovieSubImageRepository();
+        IActorMovieListRepository _actorMovieListRepository;// = new ActorMovieListRepository();
+        IRepository<Actor> _actorRepository;//= new Repository<Actor>();
+
+        public MovieController(IRepository<Movie> movieRepository, IRepository<Category> categoryRepository, IRepository<Cinema> cinemaRepository, IMovieSubImageRepository movieSubImageRepository, IActorMovieListRepository actorMovieListRepository, IRepository<Actor> actorRepository)
         {
-            var movies = _context.Movies.AsQueryable();
-            movies = movies.Include(m => m.Category);
+            _movieRepository = movieRepository;
+            _categoryRepository = categoryRepository;
+            _cinemaRepository = cinemaRepository;
+            _movieSubImageRepository = movieSubImageRepository;
+            _actorMovieListRepository = actorMovieListRepository;
+            _actorRepository = actorRepository;
+        }
+
+        public async Task<IActionResult> Index(FilterMovieVm filter)
+        {
+            //var movies = _context.Movies.AsQueryable();
+            //movies = movies.Include(m => m.Category);
+            var movies =await _movieRepository.GetAsync(includes: [c => c.Category, b => b.Cinema]);//movies.Include(m => m.Category);
             if (filter.MovieName is not null)
             {
                 movies = movies.Where(m => m.Name.Contains(filter.MovieName));
@@ -42,29 +57,34 @@ namespace BookingCinema525.Areas.Admin.Controllers
                 ViewBag.CinemaId = filter.CinemaId;
             }
 
-            ViewBag.Categories = _context.Categories.ToList();
-            ViewBag.Cinemas = _context.Cinemas.ToList();
+            //ViewBag.Categories = _context.Categories.ToList();
+            //ViewBag.Cinemas = _context.Cinemas.ToList();
+            ViewBag.Categories =await _categoryRepository.GetAsync();
+            ViewBag.Cinemas =await _cinemaRepository.GetAsync();
             ViewBag.TotalPages = (int)Math.Ceiling(movies.Count() / 8.0);
             ViewBag.CurrentPage = filter.Page;
             movies = movies.Skip((filter.Page - 1) * 8).Take(8);
             return View(movies.ToList());
         }
         [HttpGet]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            var categories = _context.Categories.ToList();
-            var cinemas = _context.Cinemas.ToList();
-            var actor = _context.Actors.ToList();
+            //var categories = _context.Categories.ToList();
+            //var cinemas = _context.Cinemas.ToList();
+            //var actor = _context.Actors.ToList();
+            var categories =await _categoryRepository.GetAsync();
+            var cinemas =await _cinemaRepository.GetAsync();
+            var actor =await _actorRepository.GetAsync();
             return View(new MovieVm()
             {
-                Categories = categories,
-                Cinemas = cinemas, 
-                Actors = actor
+                Categories = categories.ToList(),
+                Cinemas = cinemas.ToList(), 
+                Actors = actor.ToList()
                 
             });
         }
         [HttpPost]
-        public IActionResult Create(Movie movie, IFormFile ImgFile, List<IFormFile> SubImgFiles, List<int> ActorList)
+        public async Task<IActionResult> Create(Movie movie, IFormFile ImgFile, List<IFormFile> SubImgFiles, List<int> ActorList)
         {
             if (ImgFile != null && ImgFile.Length > 0)
             {
@@ -77,8 +97,10 @@ namespace BookingCinema525.Areas.Admin.Controllers
                 }
                 movie.MainImg = fileName;
             }
-            var SavedMovie = _context.Movies.Add(movie);
-            _context.SaveChanges();
+            //var SavedMovie = _context.Movies.Add(movie);
+            //_context.SaveChanges();
+            var SavedMovie =await _movieRepository.CreateAsync(movie);
+            await _movieRepository.CommitAsync();
             if (SubImgFiles != null && SubImgFiles.Count > 0)
             {
                 foreach (var image in SubImgFiles)
@@ -92,7 +114,8 @@ namespace BookingCinema525.Areas.Admin.Controllers
                         {
                             image.CopyTo(stream);
                         }
-                        _context.MovieSubImages.Add(new MovieSubImage()
+                        //_context.MovieSubImages.Add(new MovieSubImage()
+                        await _movieSubImageRepository.CreateAsync(new MovieSubImage()
                         {
                             MovieId = SavedMovie.Entity.Id,
                             Img = fileName,
@@ -100,43 +123,54 @@ namespace BookingCinema525.Areas.Admin.Controllers
 
                     }
                 }
+                //_context.SaveChanges();
+                await _movieSubImageRepository.CommitAsync();
             }
             if (ActorList != null && ActorList.Count > 0)
             {
                 foreach (var actor in ActorList)
                 {
-                    _context.ActorMovieLists.Add(new ActorMovieList()
+                    //_context.ActorMovieLists.Add(new ActorMovieList()
+                    await _actorMovieListRepository.CreateAsync(new ActorMovieList()
                     {
                         MovieID = SavedMovie.Entity.Id,
                         ActorId = actor
                     });
                 }
             }
-            _context.SaveChanges();
+            //_context.SaveChanges();
+            await _actorMovieListRepository.CommitAsync();
 
             return RedirectToAction(nameof(Index));
         }
-        public IActionResult Update(int id)
+        public async Task<IActionResult> Update(int id)
         {
 
-            var movie = _context.Movies.FirstOrDefault(c => c.Id == id);
+            //var movie = _context.Movies.FirstOrDefault(c => c.Id == id);
+            var movie =await _movieRepository.GetOneAsync(filter: m => m.Id == id);
             if (movie == null)
             {
                 return RedirectToAction("NotFoundPage", "Home");
             }
             return View(new MovieVm() 
             {
-                Categories = _context.Categories.ToList(),
-                Cinemas = _context.Cinemas.ToList(),
-                MovieSubImage = _context.MovieSubImages.Where(p => p.MovieId == id).ToList(),
-                ActorMovieLists = _context.ActorMovieLists.Where(p => p.MovieID == id).ToList(),
+                //Categories = _context.Categories.ToList(),
+                //Cinemas = _context.Cinemas.ToList(),
+                //MovieSubImage = _context.MovieSubImages.Where(p => p.MovieId == id).ToList(),
+                //ActorMovieLists = _context.ActorMovieLists.Where(p => p.MovieID == id).ToList(),
+                //Movie = movie
+                Categories =(await _categoryRepository.GetAsync()).ToList(),
+                Cinemas = (await _cinemaRepository.GetAsync()).ToList(),
+                MovieSubImage =(await _movieSubImageRepository.GetAsync(filter: p => p.MovieId == id)).ToList(),
+                ActorMovieLists =(await _actorMovieListRepository.GetAsync(filter: p => p.MovieID == id)).ToList(),
                 Movie = movie
             });
         }
         [HttpPost]
-        public IActionResult Update(Movie movie, IFormFile ImgFile, List<IFormFile> SubImgFiles, List<int> ActorList)
+        public async Task<IActionResult> Update(Movie movie, IFormFile ImgFile, List<IFormFile> SubImgFiles, List<int> ActorList)
         {
-            var movieInDb = _context.Movies.AsNoTracking().FirstOrDefault(m => m.Id == movie.Id);
+            //var movieInDb = _context.Movies.AsNoTracking().FirstOrDefault(m => m.Id == movie.Id);
+            var movieInDb =await _movieRepository.GetOneAsync(filter: m => m.Id == movie.Id,tracked:false);
 
             if (ImgFile != null && ImgFile.Length > 0)
             {
@@ -159,17 +193,19 @@ namespace BookingCinema525.Areas.Admin.Controllers
             {
                 movie.MainImg = movieInDb.MainImg;
             }
-            _context.Movies.Update(movie);
-            _context.SaveChanges();
+            _movieRepository.Update(movie);
+            await _movieRepository.CommitAsync();
             if (SubImgFiles != null && SubImgFiles.Count > 0)
             {
                 // remove from DB
-                var oldProductSubImages = _context.MovieSubImages.Where(p => p.MovieId == movie.Id);
+                //var oldProductSubImages = _context.MovieSubImages.Where(p => p.MovieId == movie.Id);
                 // remove Form wwwroot
-                if (oldProductSubImages != null)
+                var oldMovieSubImages =await _movieSubImageRepository.GetAsync(filter: m => m.MovieId == movie.Id);
+                if (oldMovieSubImages != null)
                 {
-                    _context.MovieSubImages.RemoveRange(oldProductSubImages);
-                    foreach (var item in oldProductSubImages)
+                    //_context.MovieSubImages.RemoveRange(oldMovieSubImages);
+                    _movieSubImageRepository.RemoveRange(oldMovieSubImages);
+                    foreach (var item in oldMovieSubImages)
                     {
                         var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages\\ProductSubImages", item.Img);
                         if (System.IO.File.Exists(oldImagePath))
@@ -191,7 +227,7 @@ namespace BookingCinema525.Areas.Admin.Controllers
                             image.CopyTo(stream);
                         }
                         // insert in DB
-                        _context.MovieSubImages.Add(new MovieSubImage()
+                        await _movieSubImageRepository.CreateAsync(new MovieSubImage()
                         {
                             MovieId = movie.Id,
                             Img = fileName,
@@ -199,31 +235,37 @@ namespace BookingCinema525.Areas.Admin.Controllers
 
                     }
                 }
+                //_context.SaveChanges();
+                await _movieSubImageRepository.CommitAsync();
             }
             if (ActorList != null && ActorList.Count > 0)
             {
                 // remove from DB
-                var oldProductColors = _context.ActorMovieLists.Where(p => p.MovieID == movie.Id);
-                if (oldProductColors is not null)
+                var oldActorMovieList =await _actorMovieListRepository.GetAsync(p => p.MovieID == movie.Id);
+                if (oldActorMovieList is not null)
                 {
-                    _context.ActorMovieLists.RemoveRange(oldProductColors);
+                    //_context.ActorMovieLists.RemoveRange(oldMovieSubImages);
+                    _actorMovieListRepository.RemoveRange(oldActorMovieList);
                 }
                 foreach (var actor in ActorList)
                 {
-                    _context.ActorMovieLists.Add(new ActorMovieList()
+                    // _context.ActorMovieLists.Add(new ActorMovieList()
+                    await _actorMovieListRepository.CreateAsync(new ActorMovieList()
                     {
                         MovieID = movie.Id,
                         ActorId = actor,
                     });
                 }
             }
-            _context.SaveChanges();
+            //_context.SaveChanges();
+            await _actorMovieListRepository.CommitAsync();
 
             return RedirectToAction(nameof(Index));
         }
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            var movie = _context.Movies.FirstOrDefault(c => c.Id == id);
+            //var movie = _context.Movies.FirstOrDefault(c => c.Id == id);
+            var movie =await _movieRepository.GetOneAsync(filter: c => c.Id == id);
             if (movie == null)
             {
                 return RedirectToAction("NotFoundPage", "Home");
@@ -234,9 +276,9 @@ namespace BookingCinema525.Areas.Admin.Controllers
             {
                 System.IO.File.Delete(oldPath);
             }
-            var oldProductSubImages = _context.MovieSubImages.Where(p => p.MovieId == movie.Id);
+            var oldMovieSubImages =await _movieSubImageRepository.GetAsync(filter: p => p.MovieId == movie.Id);
 
-            foreach (var item in oldProductSubImages)
+            foreach (var item in oldMovieSubImages)
             {
                 var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\MovieImages\\ProductSubImages", item.Img);
                 if (System.IO.File.Exists(oldImagePath))
@@ -244,8 +286,8 @@ namespace BookingCinema525.Areas.Admin.Controllers
                     System.IO.File.Delete(oldImagePath);
                 }
             }
-            _context.Movies.Remove(movie);
-            _context.SaveChanges();
+            _movieRepository.Delete(movie);
+            await _movieRepository.CommitAsync();
             return RedirectToAction(nameof(Index));
 
         }

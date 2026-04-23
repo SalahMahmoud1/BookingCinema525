@@ -1,17 +1,22 @@
-﻿using BookingCinema525.DataAccess;
-using BookingCinema525.Models;
-using Microsoft.AspNetCore.Mvc;
+﻿using BookingCinema525.Repositories;
 using Microsoft.EntityFrameworkCore;
-
 namespace BookingCinema525.Areas.Admin.Controllers
 {
     [Area("Admin")]
     public class CinemaController : Controller
     {
-        ApplicationDbContext _context = new ApplicationDbContext();
-        public IActionResult Index()
+        //ApplicationDbContext _context = new ApplicationDbContext();
+        IRepository<Cinema> _cinemaRepository; //= new Repository<Cinema>();
+
+        public CinemaController(IRepository<Cinema> cinemaRepository)
         {
-            var cinemas = _context.Cinemas.AsQueryable();
+            _cinemaRepository = cinemaRepository;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            //var cinemas = _context.Cinemas.AsQueryable();
+            var cinemas =await _cinemaRepository.GetAsync();
             return View(cinemas.AsEnumerable());
         }
         [HttpGet]
@@ -20,7 +25,7 @@ namespace BookingCinema525.Areas.Admin.Controllers
             return View(new Cinema());
         }
         [HttpPost]
-        public IActionResult Create(Cinema cinema, IFormFile ImgFile)
+        public async Task<IActionResult> Create(Cinema cinema, IFormFile ImgFile)
         {
             if (ImgFile != null && ImgFile.Length > 0)
             {
@@ -32,13 +37,16 @@ namespace BookingCinema525.Areas.Admin.Controllers
                 }
                 cinema.Img = fileName;
             }
-            _context.Cinemas.Add(cinema);
-            _context.SaveChanges();
+            //_context.Cinemas.Add(cinema);
+            //_context.SaveChanges();
+            await _cinemaRepository.CreateAsync(cinema);
+            await _cinemaRepository.CommitAsync();
             return RedirectToAction(nameof(Index));
         }
-        public IActionResult Update(int id)
+        public async Task<IActionResult> Update(int id)
         {
-            var cinema = _context.Cinemas.FirstOrDefault(c => c.Id == id);
+            //var cinema = _context.Cinemas.FirstOrDefault(c => c.Id == id);
+            var cinema =await _cinemaRepository.GetOneAsync(filter:c => c.Id == id);
             if (cinema == null)
             {
                 return RedirectToAction("NotFoundPage", "Home");
@@ -47,10 +55,10 @@ namespace BookingCinema525.Areas.Admin.Controllers
            
         }
         [HttpPost]
-        public IActionResult Update(Cinema cinema, IFormFile ImgFile)
+        public async Task<IActionResult> Update(Cinema cinema, IFormFile ImgFile)
         {
-            var cinemaInDb = _context.Cinemas.AsNoTracking().FirstOrDefault(b => b.Id == cinema.Id);
-
+            //var cinemaInDb = _context.Cinemas.AsNoTracking().FirstOrDefault(b => b.Id == cinema.Id);
+            var cinemaInDb =await _cinemaRepository.GetOneAsync(filter: b => b.Id == cinema.Id,tracked:false);
             if (ImgFile != null && ImgFile.Length > 0)
             {
                 //var fileName = Guid.NewGuid().ToString() + Path.GetExtension(ImgFile.FileName);
@@ -72,13 +80,16 @@ namespace BookingCinema525.Areas.Admin.Controllers
             {
                 cinema.Img = cinemaInDb.Img;
             }
-            _context.Cinemas.Update(cinema);
-            _context.SaveChanges();
+            //_context.Cinemas.Update(cinema);
+            //_context.SaveChanges();
+            _cinemaRepository.Update(cinema);
+            await _cinemaRepository.CommitAsync();
             return RedirectToAction(nameof(Index));
         }
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            var cinema = _context.Cinemas.FirstOrDefault(c => c.Id == id);
+            //var cinema = _context.Cinemas.FirstOrDefault(b => b.Id == id);
+            var cinema =await _cinemaRepository.GetOneAsync(filter: b => b.Id == id);
             if (cinema == null)
             {
                 return RedirectToAction("NotFoundPage", "Home");
@@ -89,8 +100,10 @@ namespace BookingCinema525.Areas.Admin.Controllers
             {
                 System.IO.File.Delete(oldPath);
             }
-            _context.Cinemas.Remove(cinema);
-            _context.SaveChanges();
+            //_context.Cinemas.Remove(cinema);
+            //_context.SaveChanges();
+            _cinemaRepository.Delete(cinema);
+            await _cinemaRepository.CommitAsync();
             return RedirectToAction(nameof(Index));
 
         }
